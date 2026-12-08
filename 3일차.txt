@@ -1,0 +1,626 @@
+
+-- shop 테이터베이스 생성 ---------------
+
+mysqluser => 데이터베이스 생성권한이 없음.
+
+1. root 권한 접속
+2. 데이터베이스 생성
+3. musqluser 에게 생성한 db의 권한 부여
+4. mysqluser  재접속
+
+---------------------------------------------
+-- mysql 유저 생성구문 -------- (****)
+
+create user '유저명'@'localhost' identified by '비밀번호';
+
+- 'localhost' : 로컬 접속 용
+  '%' : 외부 모든 ip 접속 용
+  '192.168.0.10 : 특정 IP 접속 가능
+  '192.168.0.%' : ip  대역폭 가능
+  
+-- 궈한부여 ------------- (****)
+각 권한을 하나씩 나열(,)
+all : 모든 권한
+grant 권한
+grant 권한 privileges on 디비명.* to '유저명'@'localhost'
+
+- 권한 즉시 반영
+flush privileges;
+
+-----------------------------------
+1. product (제품테이블)
+2. buy (판매테이블)
+
+- product
+num (pk, ai)
+type_a
+type_b
+name
+price(기본값 0)
+amount(기본값 100)
+sale_amount(기본값 0)
+register_date(기본값 오늘날짜)
+
+- buy
+num(pk,ai)
+customer
+product_name
+price
+amount(기본값 0)
+buy_date(기본값 오늘날짜)
+
+---------------------------------------
+create table product(
+num int auto_increment primary key,
+type_a varchar(45),
+type_b varchar(45),
+name varchar(45),
+price int default 0,
+amount int default 100,
+sale_amount int default 0,
+register_date datetime default now()
+);
+
+create table buy(
+num int auto_increment primary key,
+customer varchar(45),
+product_name varchar(45),
+price int,
+amount int default 0,
+buy_date datetime default now()
+);
+
+insert into product(type_a, type_b, name, price, amount, sale_amount, register_date) values
+('티셔츠','긴소매','폴라 티셔츠',15000,34,100,'2026-10-15'),
+('티셔츠','반소매','순면라운드 반팔티',15900,10,153,'2026-09-15'),
+('티셔츠','민소매','에이 나시',9000,33,33,'2026-09-10'),
+('패션운동복','트레이닝상의','피트니스상의',30000,34,55,'2025-12-05'),
+('패션운동복','트레이닝하의','피트니스하의',50000,55,34,'2025-12-06'),
+('패션운동복','트레이닝세트','피트니스상하의',90000,55,34,'2025-12-07'),
+('아우터','재킷','양면 롱 후리스 자켓',23300,100,42,'2025-11-05'),
+('아우터','코트','양털 겨울 코트',50000,50,30,'2026-10-31'),
+('아우터','코트','트렌치 코트',40000,50,30,'2026-10-31'),
+('아우터','패딩','롱 패팅 점퍼',47400,10,45,'2026-11-01');
+------------------------------------------
+홍길동이 폴라 티셔츠 3장을 구매
+
+insert into buy(customer,product_name,price,amount)
+values('홍길동','폴라 티셔츠',15000,3);
+
+- product 테이블에서 조회하여 테이터 추가
+
+홍길순 순면라운드 반팔티 10장을 구매(num 2)
+
+insert into buy(customer,product_name,price,amount)  
+select '김건아',name,price,5 from product where num=4;  (**)
+
+- 5건 주문 데이블 데이터 추가
+insert into buy(customer,product_name,price,amount)
+select '김민아',name,price,3 from product where num=7;
+
+insert into buy(customer,product_name,price,amount)
+select '다니엘',name,price,1 from product where num=9;
+
+insert into buy(customer,product_name,price,amount)
+select '현명한',name,price,4 from product where num=5;
+
+insert into buy(customer,product_name,price,amount)
+select '나숙자',name,price,2 from product where num=3;
+
+insert into buy(customer,product_name,price,amount)
+select '이미순',name,price,2 from product where num=7;
+
+insert into buy(customer,product_name,price,amount)
+select '다순연',name,price,1 from product where num=10;
+
+insert into buy(customer,product_name,price,amount)
+select '명일석',name,price,3 from product where num=8;
+
+insert into buy(customer,product_name,price,amount)
+select '구다연',name,price,8 from product where num=9;
+
+insert into buy(customer,product_name,price,amount)
+select '유쾌한',name,price,3 from product where num=6;
+
+insert into buy(customer,product_name,price,amount)
+select '성실이',name,price,7 from product where num=1;
+
+insert into buy(customer,product_name,price,amount)
+select '다순연',name,price,2 from product where num=4;
+
+insert into buy(customer,product_name,price,amount)
+select '영심이',name,price,5 from product where num=1;
+
+insert into buy(customer,product_name,price,amount)
+select '구다연',name,price,3 from product where num=2;
+
+---------------------------------------------
+- 제품별 판매수량 조회 (수량 많은 순으로 정렬)
+select product_name,sum(amount) as sale_amount from buy 
+group by product_name order by sale_amount desc;
+
+- 제품별 판매 금액 조회 (금액 많은 순으로 정렬)
+select product_name,sum(price*amount) as sales from buy 
+group by product_name order by sales desc;
+
+- total 칼럼 추가 
+차가 되는 칼럼은 가장 마지막에 위치  (**)
+after amount
+
+alter table buy add total int after amount;
+
+- total
+ price * amount 업데이트
+update buy set total = price*amount;
+
+------------------
+칼럼 생성 시 계산을 자동으로 해주는 칼럼 생성 (generated column) (*********)
+- stored : 값이 저장되는 방식 
+ > 데이터가 입력되거나 수정될 때 해당 칼럼의 값을 갱신
+- virtual : 값을 저장하지 않는 방식
+ > 저장은 하지 않고, 읽으려고 시도할 때만 계산해서 보여 줌
+
+alter table buy add total int 
+generated always as (price*amount) stored
+after amount;
+
+-- 가능한 방식
+alter table buy add total int
+default (price*amount)
+after amount;
+>>> insert 땐 반영 O/ update 때는 반영X
+
+------------------------
+-- 전체 총 판매수량과, 총 매출내역 출력
+select sum(amount),sum(total) from buy;
+
+product table에서
+
+1. 최신상품 순으로 정렬
+select * from product order by register_date desc;
+
+2. type_a 별로 상품종료 개수와 price 합계
+select type_a,count(*),sum(price) 
+from product
+group by type_a
+order by type_a;
+
+3. price가 30000 넘는 제품은 할인 상품에 해당됨. 할인상품만 출력
+select * from product 
+where price > 30000
+order by name;
+
+4. 할인가격(제품가의 10%) 할인. 
+  할인 상품의 이름과 정상가, 할인가를 출력
+select name,price as '정상가', round(price*0.9,0) as '할인가'  
+from product
+where price > 30000
+order by name;
+
+- 전체 상품 대상으로 세일가격 붙이기  (if 조건 활용예)
+select name,price as '정상가', 
+if(price >=30000,round(price*0.9,0),price) as '판매가'
+from product;
+
+select num, name, price,  -- mysql 이외의 데이터베이스
+case
+when price >= 3000 then round(price*0.9)
+else price
+end as sale_price
+from product;
+
+
+
+5. 10월에 입고된 상품만 출력
+select * from product
+where month(register_date)=10
+order by register_date desc;
+
+-- 그 외 다양한 방식  => 데이터 양이 많아질 수록 원데이터로 비교하는 것이 좀 더 빠르다.
+where register_date >= '2026-10-01 00:00:00); 
+and register_date <= '2026-10-30 00:00:00)' 
+
+where register_date like '2026-10%'
+
+
+6. 월별 가격 합계
+select month(register_date) m, sum(price) 
+from product
+group by m
+order by m;
+
+-- 년-월로 그룹
+date_format(register_date,'%y-%m')
+
+select date_format(register_date,'%y-%m') m, sum(price)  -- y -> 26-11
+from product
+group by m
+order by m;
+
+select date_format(register_date,'%Y-%m') m, sum(price)  -- Y -> 2026-11
+from product
+group by m
+order by m;
+
+
+7. 연도별 월별 가격 합계
+select year(register_date) y, month(register_date) m, sum(price) 
+from product
+group by y, m
+order by y, m;
+
+-----------------------------------------------------
+연 - 월 그룹으로 sum 값이 가장 큰 1개만 출력
+
+select date_format(register_date,'%Y-%m') m, sum(price) s  
+from product
+group by m
+order by s desc
+limit 1;
+
+-- max 사용(그룹함수는 중복이 안됨.X)
+select  date_format(register_date,'%Y-%m') m,max(sum(price)) 
+from product 
+group by m;
+
+-- 서브쿼리  -> alias 부여해 주어야 함
+select max(p.s) from
+(select sum(price) s from product 
+group by  date_format(register_date,'%Y-%m'))
+as p;
+
+select max(p.s) from
+(select date_format(register_date,'%Y-%m') m,
+sum(price) s from product 
+group by  date_format(register_date,'%Y-%m'))
+as p;
+
+-- 처리 불가 max() 집계함수에서 그룹 외 칼럼은 표현 불가
+select p.m, max(p.s) from 
+(select date_format(register_date,'%Y-%m') m,
+sum(price) s from product 
+group by  date_format(register_date,'%Y-%m'))
+as p;
+
+-- 서브쿼리 -------------------------------
+메인 쿼리 안에 다른 쿼리의 값이 들어가는 경우 사용
+
+select from ~ 서브쿠리로 만든 데이터가 테이블이 될 경우 => alias 필수
+(조회 대상이 되는 경우)
+
+where (조건으로서의 서브쿼리) 경우는 => alias 가 없어야 가능
+---------------------------------------------------
+buy 테이블 기준
+- 가장 많이 판매한 제품 이름 출력
+-- sum (amount) => max
+
+select product_name from buy
+group by product_name
+order by sum(amount) desc
+limit 1;
+
+
+select p.product_name from
+(select product_name,sum(amount) s from buy
+group by product_name
+order by s desc
+) as p
+limit 1;
+
+select p.n from 
+(select product_name n, sum(amount) as s
+from buy
+group by product_name) p
+where p.s = (
+select max(sub.s) from
+(select sum(amount) as s 
+from buy 
+group by product_name) sub
+);
+
+select product_name,sum(amount) s
+from buy
+group by product_name
+having s=(
+select max(p.total_sum) from(
+select sum(amount) total_sum
+from buy
+group by product_name
+) p
+);
+--- any 연산자 / all 연산자  -------------------------------------------
+다중 행 서브쿼리와 함께 사용하여 서브쿼리의 결과 셋과 메인 쿼리의 값을
+비교하는 논리 연산자
+
+any : 하나라도 만족하면 true
+all : 모든 결과값이 만족해야 true
+
+any (최소값을 기준)
+- 여러개의 비교값 중 하나라도 만족하면 true 반환
+> any   : 최소값보다 크면
+>= any : 최소값보다 크거나 같다면
+< any   : 최대값보다 작다면
+<= any : 최대값보다 작거나 같다면
+= any   : in 연산자와 같은 의미
+!= any  : 서브쿼리 내 하나라도 다르면 
+
+all (최대값을 기준)
+- 여러개의 비교값 중 모두 만족하면 true를 반환
+> all    : 최대값보다 크면
+>= all  : 최대값보다 크거나 같다면
+< all    : 최소값보다 작다면
+<= all  : 최소값보다 작거나 같다면
+= all    : 결과가 1건이면 상관없지만, 여러건이면 0건, 오류는 안남
+!= all   :  not in과 같음. 정상 작동
+
+
+select product_name,sum(amount) s
+from buy
+group by product_name
+having s>= all(
+select max(p.total_sum) from(
+select sum(amount) total_sum
+from buy
+group by product_name
+) p
+);
+
+
+select product_name,sum(amount) s
+from buy
+group by product_name
+having s>= all (select p.total_sum from (
+select sum(amount) total_sum
+from buy
+group by product_name
+) p
+);
+
+-------------------------------------------------
+Any => Or /  All => And
+-------------------------------------------------
+
+-- 트랜잭션(transaction) (*** 매우중요 *******************) ---------------
+- 쿼리의 묶음
+- 하나의 작업을 하기 위해 여러개의 쿼리를 쓰는 경우
+- 그 하나의 작업 쿼리의 묶음
+- 만약 하나의 작업이라도 실행상황에서 오류가 난다면 모든 작업을 취소
+- 하나의 트랜잭션에서 실행하는 모든 쿼리는 모두 완료되어야 하나의 작업이 완료
+- 완료 / 취소를 나중에 결정하는 개념
+- 임시 실행 개념
+- 데이터의 안정성을 확보하기 위해 트랜잭션을 사용
+
+완료 = commit
+취소 = rollback
+
+- DDL 구문은 트랜젝션의 대상이 아님.
+- create, alter, drop 트랜젝션 대상이 아님.
+
+start transaction;
+쿼리 1;  <- ok
+쿼리 2;  <- ok
+쿼리 3;  <- error  => 1,2 번 도로 취소됨.
+쿼리 4; 
+.....
+commit; / rollback;
+
+start transaction;  =====> transaction 시작
+
+-- 제품 구매 데이터 추가
+insert into buy(customer,product_name,price,amount)
+select '구다연',name,price,3 from product where num=10;
+-- 제품 구매 테이블 확인
+select * from buy;
+
+rollback;
+
+
+DML => 트랜젝션 적용
+
+update, insert, delete  --> 되돌림 대상임.
+delete => 한 행의 데이터를 삭제
+vs
+truncate => 테이블의 모든 데이터 삭제 (DDL) -> 속도가 빠름
+
+-----------------------------------------
+- 트랜젝션 시작
+start transaction;
+- product 에 새로운 제품 
+  티셔츠/니트/폴라 니트 티셔츠/30000/2026-12-07
+insert into product(type_a,type_b,name,price,register_date)
+values('티셔츠','니트','폴라 니트 티셔츠',30000,'2026-12-07');
+
+- product 확인
+select * from product;
+
+- 홍길동 5장 구매
+insert into buy(customer,product_name,price,amount)
+select '홍길동',name,price,3 from product where num=12;
+
+- rollback; / commit;   -> auto_increment 필드값은 날려버림 (되돌려지지 않음/변경된 부분이 되돌려 지지 않음)
+===> 자바 등에서는 에러 발생 유무에 따라 rollback, commit 을 선택해 작동 시킴.
+===> sql에서는 한 단계씩 진행하다 rollback, commit 상황 판단해 직접 실행시키는 구조.
+
+-------------------------------------------------------
+-- 변수 사용 ---------------
+전체영역에서 사용하는 변수 전역변수
+set @변수명 := 값
+
+start transaction;
+
+insert into product(type_a,type_b,name,price,register_date)
+values('티셔츠','니트','니트 티셔츠',30000,'2026-12-07');
+
+-- 최근 등록된 번호를 저장
+set @last_num := (select max(num) from product);
+
+insert into buy (customer,product_name,price,amount)
+select '홍길동', name,price, 5
+from product
+where num = @last_num;
+
+commit;
+-----------------------------------------------------
+
+DB 생성 => root
+school database 생성
+create database school;
+
+mysqlUser school 권한을 부여
+grant all privileges on school.* to
+'mysqlUser'@'localhost';
+
+flush privileges;
+
+mysqlUser 재접속
+
+-------------------------------------------------------
+table 생성
+
+-- 학생(student)
+학번 (std_num) varchar(10) not null pk
+이름 (std_name) varchar(20) not null
+학과 (std_major) varchar(20)
+학기 (std_term) int
+이수학점 (std_point) int
+
+create table student(
+std_num varchar(10) not null primary key,
+std_name varchar(20) not null,
+std_major varchar(20),
+std_term int,
+std_point int
+);
+
+-- 과목(course)
+과목코드(co_code) varchar(10) not null pk
+과목명 (co_name) varchar(20) not null
+교수명 (co_professor) varchar(20)
+학점 (co_point) int default 3
+시수 (co_time) int
+시간표 (co_timetable) varchar(45)
+
+create table course(
+co_code varchar(10) not null primary key,
+co_name varchar(20) not null,
+co_professor varchar(20),
+co_point int default 3,
+co_time int,
+co_timetable varchar(45)
+);
+
+-- 수강(attend)
+수강번호 (at_num) int ai, pk
+학번(std_num) varchar(10)
+과목코드(co_code) vharchar(10)
+연도(at_year) int
+학기(at_term) int
+중간(at_mid) int default 0
+기말(at_final) int default 0
+출석(at_attend) int default 0
+과제(at_hw) int default 0
+재수강여부(at_repetition) varchar(1) default ‘n’
+학점(at_score) varchar(5)
+
+create table attend(
+at_num int auto_increment primary key,
+std_num varchar(10),
+co_code varchar(10),
+at_year int,
+at_term int,
+at_mid int default 0,
+at_final int default 0,
+at_attend int default 0,
+at_hw int default 0,
+at_repetition varchar(1) default 'n',
+at_score varchar(5)
+);
+
+insert into student values
+('2019160123','전봉준','컴퓨터공학',2,64),
+('2019456001','강길동','디자인',3,60),
+('2020123001','강나래','화학공학',1,56),
+('2020123020','박철수','화학공학',1,57),
+('2020160001','강철수','컴퓨터공학',1,40),
+('2020160002','나영희','컴퓨터공학',1,60),
+('2022123001','강다운','화학공학',1,45),
+('2022123002','김수진','디자인',1,50),
+('2023160001','이영철','컴퓨터공학',1,55),
+('2023160002','최수지','디자인',1,65);
+
+insert into course values
+('2020ipc001','컴퓨터개론','유관순',2,2,'화1A,1B,2A,2B'),
+('2020ipc002','기초전기','이순신',3,4,'월1A,1B,2A목1A,1B,2A'),
+('2020msc001','대학수학기초','홍길동',3,3,'월1A,1B,2A수1A,1B,2A'),
+('2020msc002','프로그래밍일반','임꺽정',3,3,'월1A,1B,2A목1A,1B,2A'),
+('2021deg001','디자인기초','황희',2,3,'목1A,1B,2A,2B'),
+('2021deg002','색채이론','신사임당',3,2,'금1A,1B,2A,2B'),
+('2022che001','화학이론','김길동',3,2,'월1A,1B,수2A,2B');
+
+
+insert into attend(std_num, co_code) values
+('2020160001','2020msc001'),
+('2020160002','2020msc001'),
+('2023160002','2021deg001'),
+('2023160002','2021deg002'),
+('2019160123','2020msc002'),
+('2019456001','2020msc002'),
+('2020123001','2020ipc001'),
+('2020123020','2020ipc001'),
+('2020123020','2022che001'),
+('2020123001','2022che001'),
+('2019456001','2020ipc002'),
+('2019160123','2020ipc002'),
+('2022123001','2020msc002'),
+('2020160002','2020msc002'),
+('2019160123','2020msc001'),
+('2019456001','2020msc001'),
+('2023160002','2022che001'),
+('2022123001','2022che001'),
+('2023160001','2020msc002'),
+('2022123002','2021deg001'),
+('2022123002','2021deg002'),
+('2023160002','2020msc002');
+
+
+
+SELECT *
+FROM student s, course c, attend a
+WHERE s.std_num = a.std_num
+  AND a.co_code = c.co_code;
+
+SELECT std_name,co_name
+FROM student s, course c, attend a
+WHERE s.std_num = a.std_num
+  AND a.co_code = c.co_code;
+
+SELECT std_name,group_concat(co_name)
+FROM student s, course c, attend a
+WHERE s.std_num = a.std_num
+  AND a.co_code = c.co_code
+group by std_name
+order by std_name;
+
+SELECT std_name,round(avg(std_point),1) as p,group_concat(co_name),count(*)
+FROM student s, course c, attend a
+WHERE s.std_num = a.std_num
+  AND a.co_code = c.co_code
+group by std_name
+order by p desc;
+
+select co_name,count(*) c,avg(std_point)
+FROM student s, course c, attend a
+WHERE s.std_num = a.std_num
+  AND a.co_code = c.co_code
+group by co_name
+order by c desc;
+
+
+
+
+
+
+
+
+
+

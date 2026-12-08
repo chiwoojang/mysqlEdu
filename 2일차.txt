@@ -1,0 +1,388 @@
+-- 주석처리 ---------
+"--" 임 /*주석처리*/
+
+-- Ex01 -----
+1. 인천에 사는 학생 검색
+ select * from student where address='인천';
+
+2. 나이가 22살 이상이 학생 검색
+ select * from student where age >= 22;
+
+3. 나이가 22살 미만인 학생의 나이를 1살씩 증가
+ update student
+ set age = age + 1
+where age < 22;
+
+4. gender 칼럼을 추가
+ alter table student add gender varchar(4);
+
+5. update 구문을 이용하여 각 학생의 성별을 설정
+ update sdudent set gender='남';
+ update student set gender='여' where num in (3,4,6,10);
+
+6. 여학생만 검색
+ select * from student where gender='여';
+
+ -- 정렬 order by --------------------
+- 여러 칼럼으로 정렬이 가능함
+- 오름차순(asc) - 생략 / 내림차순(desc)
+- 점수가 큰 순으로 정렬 => 동점일 경우 학과 오름차순 
+- 가장 마지막에 기술
+ 
+************* where - group - having - order by 순 *************
+
+ - 점수가 높은 사람 순으로 정렬 (내림차순)
+ select * from student order by score desc;
+
+ select * from student order by score desc,major asc;
+
+  -- 집약 group by ---------------------------
+ - 집약 : 열의 데이터를 합계, 평균 같은 집계를 구하는 함수
+ - count : 행의 개수
+ - sum : 합계
+ - avg : 평균
+ - max : 최대값
+ - min : 최소값
+
+  - group by :  특정 열을 기준으로 묶음
+  - having : 그룹의 조건
+
+  - limit : 시작번지, 개수 (시작번지부터 개수만큼 추출 : 시작번지 없으면 0부터) => 맨 마지막
+
+  그룹을 하게 되면 그룹 대상인 칼럼 외 다른 칼럼은 조회 불가 - error
+
+---연습 ---------------------------------------------------
+  - 주소별로 인원 수 검색
+ select address, count(*)   from student group by address;   (count의 경우 -> pk를 지정하는 것이 빠르다, * -> row의 수)
+  --> group 이외의 속성은 select 에 못옴.
+   select address, count(*) as '인원수'   from student group by address; 
+
+   select address, count(*) as '인원수'   from student where address='인천' group by address; 
+   ==> select address, count(*) as '인원수'   from student group by address having address='인천'; 
+
+  - 학과별로 점수 합계 (학과 오름차순 정렬)
+ select major, sum(score) 합계 from student group by major order by major;
+ select major, sum(score) 합계, avg(score) 평균 from student group by major order by major;
+ select major, sum(score) 합계, avg(score) 평균 from student group by major having 평균 >85 order by major;
+
+  - 성별 점수 합계 출력
+select gender, sum(score) 합계 from student group by gender; 
+select gender, count(*) 인원수, sum(score) 합계, avg(score) 평균 from student group by gender;
+select gender, count(*) 인원수,group_concat(name) 대상자, sum(score) 합계, avg(score) 평균 from student 
+where score >= 80 group by gender;
+
+ ---  숫자포맷 변환 ----------------------------------------
+  format(숫자, 소수점 이하 자리수)
+  cast(숫자 as decimal(길이,소수점자리수))
+  convert(숫자,decimal(길이,소수점자리수))
+  round(숫자, 소수점 자리수)  : 소수점 자리수 미만에서 반올림
+
+
+-- limit ----------
+- limit 시작번지, 개수
+- 시작번지는 0부터 --> 안쓰면 0부터 시작
+
+성적이 높은 5명만 출력
+select * from student order by score desc limit 5;
+select * from student order by score desc limit 2,3;
+
+select * from student order by score desc,name limit 5;
+select * from student where gender='남' order by score desc limit 2;
+select * from student where gender='여' order by score desc limit 2;
+
+-------------------------------------------------------------------
+student 테이블에 필드 추가
+- grade : 학년 (1~4) default 1
+  alter table student add grade int default 1;
+변경
+- age 21,22,23,24 형태로 업데이트
+추가
+- 추가인원 5명 20살
+
+insert into student
+values(12,'넘실이',20,'인천','수학',79,'남',1);
+insert into student values
+(13,'포돌이',20,'경기','물리',82,'남',1),
+(14,'포순이',20,'서울','화학',84,'여',1),
+(15,'순둥이',20,'인천','생물',93,'남',1),
+(16,'예쁜이',20,'경기','통계',83,'여',1); 
+
+- 학년 updae
+20=1, 21=2, 22=3, 23/24=4
+--------------------------------------------------
+if문 - sql X
+if(조건식, 참, 거짓)
+if(조건식,참,if(조건식,참,거짓))
+
+case ~ when ~ then
+case
+when 조건 then 값
+when 조건 then 값
+when 조건 then 값
+[else]
+end;
+
+===> 주의 : 조건을 주지 않으면 조건에 없는 값은 NULL로 변경 처리됨.
+update student 
+set grade =
+case
+when age <=20 then 1
+when age = 21 then 2
+when age = 22 then 3
+else 4
+end;
+
+----------> 1,4 학년 대상 NULL 됨
+update student 
+set grade =
+case
+when age = 21 then 2
+when age = 22 then 3
+end;
+
+---------------------------------------
+4학년 => 졸업생
+
+student 테이블의 구조와 같은 구조의 student_4 생성
+=> 원본 테이블의 구조를 복제하여 새로운 테이블 생성  : like
+- if exists (막약 있다면....)
+- if not exists  (만약 없다면....)
+
+create table if not exists student_4 like student;  (****)
+
+grade가 4인 학생만 student_4 테이블로 복사
+insert into student_4
+select * from student
+where grade=4;
+
+기존테이블에서는 삭제
+delete from student where grade=4;
+
+------------------------------------------
+- 비어있는 성적을 채워주세요.
+
+-- 성적이 90점 이상인 학생들을 별도 테이블로 저장
+
+student_best 테이블을 student와 같은 구조로 생성
+create table if not exists student_best like student;
+
+성적이 90점 이상인 학생들을 복사
+insert into student_best
+select * from student where score >=90;
+
+-------------------------------------------
+select 검색 칼럼
+from 테이블명
+[where 조건]
+[group by 그룹 칼럼명]
+[having 그룹의 조건]
+[orer by 정렬 칼럼명]
+[limit 번지,개수]
+
+순서는 반드시 지켜져야 함.
+
+- 실 동작순서
+ 1. from 테이블명
+ 2. [where 조건] : 조건에 맞는 값으로 범위를 축소
+ 3. [group by 그룹 칼럼명] : 그룹 값으로 축소
+ 4. [having 그룹의 조건] : 범위 축소
+ 5. select 검색 칼럼
+ 6. [orer by 정렬 칼럼명]
+ 7. [limit 번지,개수]
+
+---------------------------------------------
+집계함수 sum(), avg() null 이 포함되어 있다면...
+null은 빼고 계산
+
+-- 살제 사칙연산에 null이 포함
+ --> 그 연산의 결과 값도 null
+
+-----------------------------------------------
+테이블 생성
+- 테이블 생성 (test1)
+- 멤버변수
+  . id(pk,ai)
+  . name(nn)
+  . age int  check(age >=18)- 18세 이상만 추가 가능
+  . phone
+
+- 테이블 생성 시 제약조건 설정
+  - check(조건)
+
+1. check 조건에 맞춰 테이블 생성
+
+create table if not exists test1(
+id int not null auto_increment,
+name varchar(45) not null,
+age int check(age>=18),
+phone varchar(45),
+primary key(id)
+);
+
+--- 제약 조건 별도기재 방법-----
+pramary key(id),
+constraint 'test1_chk_1' check(age >=18)
+
+************
+information_schema 데이터베이스 안의 talbe_constraints 테이블
+select * from information_schema.table_constraints  
+where table_schema="test" and table_name="test1";
+************
+다른 데이터베이스 테이블 검색시 ===> 데이터베이스명.테이블명
+table_schema ===> 데이트베이스명
+table_name    ===> 테이블명
+
+2.  insert 3개 추가
+ - 2개는 check조건에 맞는 데이터로
+ - 1개는 check 조건에 위배되는 데이터로 -> ERROR 3819 Check contraints violated 발생
+
+insert into test1(name,age,phone) values
+('홍길동',18,'010-2222-3333'),
+('김길동',19,'010-8888-5555');
+
+insert into test1(name,age,phone) values
+('홍길동',16,'010-2222-3333');
+
+insert into test3(name,age,phone) values
+('홍동이',19,'010-2222-3333'),
+('김상엽',19,'010-8888-5555'),
+('김두엽',16,'010-8888-5555'),
+('김철엽',19,'010-8888-5555'),
+('김남엽',15,'010-8888-5555'),
+('김유엽',19,'010-8888-5555');
+
+--> constraint 는 삭제 후 다시 추가하는 방식이 일반적 (수정 안함)
+---> 나중에 제약조건 add 하려면 모든 값이 이 조건에 맞아야 추가가 가능함.
+
+-- 이미 테이블 생성 후 나중에 check 추가도 가능
+alter table test1 add constraint '이름' 값
+alter table test1 add contraint 'test1_chk_1' check(age>=18);
+
+-- check 삭제
+alter table test1 drop check test1_chk_1;
+
+-----------------------------------------
+test1 테이블에 score 칼럼 추가
+check 0 ~ 100
+
+alter table test1 add 
+score int check(score >=0 and score <=100) default 0;
+
+----  내장함수 ---> 왠만하면 Excel 에 있는 함수 다 됨.
+수학 연산 함수
+- mod(값, 값2) 값을 값2로 나눈 나머지
+- round (값, 자리수) : 반올림
+- ceil : 올림 / - floor : 버림
+- sqrt(값) : 제곱근
+- pow(값,값2) : 거듭제곱
+
+문자열 함수
+- concat(str,str2) : 두 문자를 연결
+  => + 연결연산자 없음.
+- length(str) 문자열의 길이 (영어:1, 한글:2); 
+- char_length(str) : 글자수로 인식
+- substring(str,start,count) : start 위치부터 count 개수만큼 추출 (시작은 1부터)
+- substr = substring 같음
+- left (str,count) : 왼쪽에서 count 개
+- right (str,count) : 오른쪽에서 count 개
+- mid(str,start,count) = substring과 동일
+- replace(str, old, new) = 문자열에서 old 문자를 찾아 new 문자로 대체
+- insert(str,위치,길이,삽일할문자) : 문자에서 위치의 길이만큼 지우고, 삽입할 문자를 삽입
+  select insert("a-b-c-d",2,3,"111111");
+  김*동 / 451234-1****** 등에 사용
+  select insert("홍길동",2,1,"*");
+- ucase / lcase : 대소문자 변환
+  select ucase('abcd');
+  select lcase("AbCd");
+- space(count) : 개수만큼 공백 추가
+  select concat('abc',space(4),'cde');
+- trim(str) : 공백제거
+  ltrim / rtrim : 왼쪽 공백 / 오른쪽 공백 제거
+  trim(both "제거값" from "str")
+  (both : 양쪽 / leading : 앞 / trailing : 뒷쪽)
+  select trim(both "-" from "-------abc---------");
+- lpad(str, 총길이, 채울문자) / rpad : 앞, 뒷쪽에 총길이만큼 공백을 채우고, 공백에 채울문자를 채움
+  select rpad("010101-3",14,"*");
+  select lpad("010101-3",14,"*");
+- repeat(str,count) : count 만큼 반복
+  select repeat("-",10);
+- reverse(str) : 문자를 거꾸로 출력
+  select reverse("abcde");
+
+날짜 함수
+ - adddate / subdate : 날짜 추가/빼기 (기준날짜로 부터 얼마 후, 얼마 전)
+   adddate(date, interval 5 day)
+   (year month day hour minute second 가능)
+   select adddate("2026-12-04",interval 5 day);
+   select adddate("2026-12-04",interval 12 hour);
+   select adddate("2026-12-04 13:23:00",interval 12 hour);
+
+ - now() / curdate() / curtime() / sysdate();
+   select adddate(now(),interval 5 month); 
+
+ - year(date), month(), day(), hour(), minute(), second() 추출 가능
+
+ - date(date) / time(date) : 날짜만 / 시간만 추출
+ - datediff(date1,date2) : 날짜2에서 날짜1까지 남은 날짜 (시간도 가능)
+   select datediff("2026-11-02",now());
+  - timediff(date1,date2) : 남은 시간
+    select timediff("13:34:34","14:34:34");
+  - dayofweek(date) : 요일을 리턴( 일=1.....)
+  - dayofyear(date) : 1년 중 몇일인지...
+  - last_day(date) : 월의 마지막 일
+  - monthname(date) : 월을 영어로
+  - time_to_sec(time) : 시간을 초단위로 환산
+
+논리 함수
+ - if문
+
+ - case 
+   when ~ then ~
+   when ~ then ~
+   when ~ then ~
+   else ~
+   end;
+
+현재 유저 확인
+ - user(), current_user(), session_user()
+ localhost : 내부사용자
+ % : 외부에서 접근가능
+
+ - 현재 사용 DB
+  . database(), schema()
+
+--- Exam01 ----------------------------------------------------------------
+
+student 처리
+
+1. 등급 칼럼 추가 ranking => A, B, C
+alter table student add ranking varchar(5);
+
+2. score에 따라 ranking 추가
+80 이상이면 A
+60 이상이면 B
+나머지 C
+
+update student set
+ranking =
+case
+when score >=80 then 'A'
+when score >= 60 then 'B'
+else 'C'
+end;
+
+3. ranking 인원 수 집계
+select ranking,count(*) from student
+group by ranking order by ranking;
+
+4. 성적이 1~3등 까지만 출력
+select * from student order by score desc limit 3;
+
+5. 학과의 인원수가 3명보다 적은 학과를 출력
+select major,count(*) as c from student 
+group by major having c < 3 order by major;
+
+
+
+
+

@@ -1,0 +1,256 @@
+--- 접속
+mysql 유저/패스워드
+mysql -u 사용자명 -p 패스워드(또는 enter)
+
+끝기호 --> ;
+
+--- 권한이 있는 데이터베이스 보기
+show databases;
+
+--- db선택
+use 데이터베이스명
+use test;
+
+--- 권한이 있는 테이블 보기 (DB를 먼저 선택해야 함)
+show tables;
+
+-- 테이블 내용 보기
+select * from test_table;
+
+-- user : 데이터베이스 생성 자격이 없음.
+ --> root 가 만들어 주는 데이터베이스에 권한을 얻어 사용
+ --> table은 생성 가능
+
+-- mysql 테이터 타입
+--------------------------------
+> 숫자(정수)
+ . bit(m) : 1~64 binary 값을 저장
+ . bool : true(1)/false(0) ==> tinyint(1)
+ . tinyint(m):0~255사이의 수(-128~127)
+ . smallint(m) : 2byte 0~65536(-32768~32767)
+ . midiumint(m): 3byte
+ . int(m) : 4byte == java int  (*)
+ . bigint(m) : 8byte == java long (*)
+------------------------------------
+> 숫자(실수)
+ . float(m,d) : 4byte, 정밀도가 작은 부동소수점 표현 (d:소수자리수)
+ . double(m,d) : 8byte, 정밀도가 큰 부동소수점 표현
+ . decimal(m,d) : 8.0.17 버전 이후부터 해당 자료형으로 사용  (*)
+------------------------------------ 
+> 문자
+ . char(m) : 고정길이 문자열(0~255)  (*)
+ . varchar : 가변길이 문자열(0~65536) (*)
+ . tinytext : 1byte 가변길이 문자열 저장
+ . text : 2byte 가변길이 문자열 저장 (*)
+ . midiumtext : 3byte
+ . longtext : 4byte
+ . blob : 바이너리 데이터 저장용(그림,영상,소리) : tiny, medium,long 다 있음
+------------------------------------
+> 날짜
+ . date : 날짜
+ . datetime : 날짜/시간  (*) => 기본
+ . timestamp : 날짜/시간 (*) => update, insert 연산에 유리
+ . year : 연도만
+ . time : 시간만
+--------------------------------------
+ > 제약조건
+ . pk : primary key 기본키 속성 추가
+ . nn : not null 데이터의 값으로 null 이 오지 못하게 막음
+ . ai : auto_increment : 자동증가(정수만)
+  ---
+ . uq : unique (중복불가)
+ . b : 바이너리 값
+ . un : unsigned (음수 X)
+ . zf : zero fill (숫자 앞에 0으로 채움)
+ . g : generated (속성 자동 생성)
+
+-- 테이블의 구조 보기 => desc 테이블명
+ desc test_table;
+
+ -- 테이블 만들기
+ create table 테이블명(
+ 필드명 데이터타입 제약조건s,
+ 필드명..
+ 필드명..
+ primary key(필드명));
+
+create table test2(
+num int not null auto_increment,
+name varchar(45) not null,
+phone varchar(45),
+address varchar(45),
+primary key(num));
+
+ -- 테이블 안에 데이터 추가하기
+ insert 구문 
+ insert into 테이블명(속성,속성...) 
+ values(값,값,....);
+ 문자 ' ', " " 
+ sql에서 '', "" 따로 구분 안함
+ 
+insert into test2(name,phone,address)
+values('홍길동','010-1111-1111','서울');
+insert into test2(name,phone,address)
+values('인순이','010-1111-2222','서울'); 
+insert into test2(name,phone,address)
+values('엄마','010-1111-3333','서울');
+insert into test2(name,phone,address)
+values('김철수','010-1111-4444','서울');
+insert into test2(name,phone,address)
+values('장만수','010-1111-5554','경기');
+insert into test2(name,phone,address)
+values('노홍철','010-1133-5554','서울');
+
+Exam01j ---------------------------------------
+table 생성
+student table
+- num int
+- name 
+- age
+- address
+- major
+- score
+5명 학생 추가
+
+create table student(
+num int not null,
+name varchar(45) not null,
+age int default 20,
+address varchar(45),
+major varchar(45),
+score int,
+primary key(num)
+);
+
+insert into student(num,name,age,address,major,score) 
+values(1,'홍길동',21,'서울','컴퓨터공학',89);
+insert into student(num,name,address,major,score)
+values(2,'김길동','경기','국어문학',40);
+insert into student(num,name)
+values(3,'아무개');
+insert into student
+values(4,'황홀한',23,'인천','영어문학',93);
+insert into student(num,name,address)
+values(5,'손염라','서울');
+
+>>> 한번에 넣을 수도 있음.
+insert into student(num,name,address,major,score) values
+(6,'뽀로로','경기','통계',80),
+(7,'포동이','서울','경제',69),
+(8,'갑돌이','경기','경영',99),
+(9,'갑순이','인천','경제',88),
+(10,'춘향이','경기','통계',77);
+
+-- 테이블 변경 (alter table) ---------------
+ - score default 속성 추가 -> modify
+ - add(필드 추가)
+ - modify(필드 속성변경)
+ - drop(필드 삭제)
+ - change(필드 이름속성 변경) : alter table 테이블명 change 변경전필드명 변경후필드명 속성(모두 나열)
+alter table 테이블명 modify 컬럼명 속성...;
+ 
+alter table student modify score int default 0;
+alter table student modify age int default 19;
+alter table student add testfield int;
+alter table student drop testfield;
+alter table student change testfield testfield2 int;
+alter table student add test varchar(45);
+alter table student change test phone varchar(45);
+alter table student drop phone;
+
+-- 코드의 일부만 쉊ㅇ할 때 update --------
+update 테이블명
+set 필드명=값, 필드명=값
+where 필드명조건
+
+update student
+set score = 85 where num=3;
+
+update student
+set score=77 where num=5;
+
+update student
+set score = 75
+where num in (4,6,7);  // 4,6,7 번 항목만  사이값 전체 => between 4 and 7
+
+-- 조회 select -------------
+select * from 테이블명;
+
+select num,name,score from student;
+select * from student where major like '컴퓨터%';
+select * from student where age >=21;
+select * from student where  score >=80;
+select * from student where  address='서울';
+select * from student where  address!='서울';
+select * from student where  score < 60;
+
+>=, <=, <, >, !=, <>, =
+
+-- as 별칭 (alias) ----
+필드명, 테이블명의 별명을 붙이는 기능
+as 키워드는 생랴기 가능
+
+select * from student where score >=90;
+
+num,name(성적우수자),major
+select num,name as '성적우수자', major from student where score >=90; //한글의 경우 ' '로 감쌈
+
+select num,name as '성적우수자', major from student as s where score >=90;
+select num,name as '성적우수자', major from student  s where score >=90;
+
+-- distinct : 중복제거 -----------
+우리 학교 학과 목록만 출력
+select major from student;
+select distinct major from student;
+select distinct major as '학과목록' from student;
+
+-- 연산자 ---------
+비교 연산자 (>=, <=, >, <, =, !=, <>)
+산술연산자(+,-,*,/)  : 산술연산에 null이 포함되면 -> null 값은 계산에서 제외
+() => 우선순위
+논리연산 (and, or, not)  / (&& || !  -> 되긴 하는데...Warning 남)
+
+모든 학생의 나이를 1살씩 업데이트
+update student
+set age = age + 1;   
+
+*** +=, ++ 은 안됨 ***
+
+나이가 23살인 학생 삭제
+delete from student where age=23;
+
+===조건 =================
+- between 70 and 90 : 70~90
+- in(값1,값2....) : 또는 
+- like : 포함하는 값
+  like '김%' : 첫글자가 김인 값 검색
+  like '%김' : 김으로 끝나는 값
+  like '%김%' : 김을 포함하는 값
+
+---Exam2-----------------------------------------
+1. 학과명이 영문과인 학생 검색
+  select * from student where major='영어문학';
+
+2. 컴퓨터과이고, 점수가 80점 이상인 학생 - 이름만
+  select name from student where major='컴퓨터공학' and score >= 80;
+
+3. 점수가 70~90 사이 학생만 검색
+  select * from student where score between 70 and 90;
+
+4. 서울과 경기에 사는 학생만 검색
+  select * from student where address in ('서울','경기');
+
+5. num=1010 학생의 학과를 영문과로 변경
+  update student set major='영문과' where num=10;
+
+6. 홍길동 데이터를 삭제
+   delete from student where name='홍길동';
+
+7. 학과가 문으로 끝나는 데이터 검색
+   select * from student where major like '%학';
+
+
+
+
+
+
