@@ -338,9 +338,48 @@ join (
 ) c on c.co_code = a.co_code
 order by c.co_name, s.std_name;
 
+--가상 테이블 활용 -------------------------------------
+CTE (Common Table Expression)  --> 1회성 가상 테이블  mysql 8.0 이후 제공
+- 복잡한 단계적 처리 분할
+- 같은 쿼리를 여러번 사용해야 할 때 (재사용)
+- 계층형 쿼리
+
+ with : 가상테이블 정의 구문
+
+ with 가상테이블명 as (query), 
+ 가상테이블명 as (query)
+select 칼럼 from 가상테이블명
+where 조건
+---------------------------------------------------
+with student_base as (
+	select std_num,std_name,std_major
+	from student
+), course_base as (
+	select co_code,co_name,co_professor
+	from course
+	where co_professor = '홍길동'
+)
+select s.*,c.co_name,c.co_professor
+from student_base s
+join attend a
+on s.std_num = a.std_num
+join course_base c
+on a.co_code = c.co_code;
+
+
 
 4. 전봉준(2019160123) 학생이 획득한(co_point) 합계
 - 2학기 미포함, 미이수학점 제외
+
+select s.std_name,sum(c.co_point) from student s
+join attend a on a.std_num = s.std_num
+join course c on c.co_code = a.co_code
+where a.at_term=1 and a.at_repetition= 'n'
+group by std_name
+having s.std_name='전봉준';
+
+-> 서브쿼리 활용
+
 select sum(c.co_point) from student s
 join (
 	select std_num,co_code from attend 
@@ -358,7 +397,7 @@ select s.std_num,s.std_name,s.std_major,c.co_name,
 from student s
 join attend a on a.std_num = s.std_num
 join course c on a.co_code = c.co_code
-where a.at_repetition='y'
+where a.at_repetition='y' and a.at_term=1
 order by s.std_name;
 
 
@@ -369,8 +408,103 @@ select s.std_num,s.std_name,s.std_major,c.co_name,
 from student s
 join (
 	select * from attend where at_repetition='y'
+	and at_term=1
 ) a on a.std_num = s.std_num
 join course c
 on a.co_code = c.co_code
 order by s.std_name;
+
+---------------------------------
+left join
+- 수강하지 않는 학생 명단 (휴학생 명단)
+- 학생 2명을 student 테이블에 추가
+202416001 김지은 컴퓨터공학 1 20
+202416002 박은지 디자인 1 20
+
+insert into student values
+('202416001','김지은','컴퓨터공학',1,20),
+('202416002','박은지','디자인',1,20);
+
+select * from student s
+left join attend a
+on s.std_num = a.std_num;
+
+
+- 수강 데이터가 없으면 null
+select s.* from student s
+left join attend a
+on s.std_num = a.std_num
+where a.at_num is null;
+
+-------------------------------
+right join
+attend course
+- course 테이블에 과목정보 2개 추가
+- 수강자가 없는 과목 출력
+
+insert into course values
+('2023ipc003','데이터베이스개론','이순자',3,2,'월1A,1B,2A목1A,1B,2A'),
+('2023ipc004','mysql실습','이순자',2,3,'목1A,1B,2A,2B ');
+
+select * from attend a   -- right join : attend 에 없는 course 에 대해 attend 필드에 null 값 표시
+right join course c
+on a.co_code = c.co_code;
+
+select * from attend a  -- left join : attend 에 없는 course 에 대해 무시함
+left join course c
+on a.co_code = c.co_code;
+
+select c.* from attend a
+right join course c
+on a.co_code = c.co_code
+where a.co_code is null;
+
+---------------------------------
+- 과목별로 중간, 기말, 출석, 관제 합계
+- 1학기만 대상
+- 과명명, 각 점수 합계 sum(at_mid), sum(at_final)....
+select c.co_name,count(*),sum(a.at_mid),sum(a.at_final),sum(a.at_attend),sum(a.at_hw) from attend a
+join course c
+on c.co_code = a.co_code
+where a.at_term=1
+group by c.co_code
+order by c.co_name;
+
+select c.co_name,count(*),avg(a.at_mid),avg(a.at_final),avg(a.at_attend),avg(a.at_hw) from attend a
+join course c
+on c.co_code = a.co_code
+where a.at_term=1
+group by c.co_code
+order by c.co_name;
+
+-----------------------------------------
+rollup : 그룹 별로 필드함수를를 한번에 구할 때 사용
+
+- with rollup
+group by c.co_name with rollup
+having  인지 못함.
+- with rollup을 사용하게 되면 대상 그룹에 null 값으로 합계 됨.
+ifnull(값,값2) : 값이 null이면 값2로 대체
+
+select ifnull(c.co_name,"합계") as 과목명,
+count(*),sum(a.at_mid),sum(a.at_final),sum(a.at_attend),sum(a.at_hw) from attend a
+join course c
+on c.co_code = a.co_code
+where a.at_term=1
+group by c.co_name with rollup
+order by grouping(c.co_name);
+
+select ifnull(c.co_name,"평균") as 과목명,
+count(*),
+round(avg(a.at_mid),1) as mid,
+round(avg(a.at_final),1) as final,
+round(avg(a.at_attend),1) as attend,
+round(avg(a.at_hw),1) as hw 
+from attend a
+join course c
+on c.co_code = a.co_code
+where a.at_term=1
+group by c.co_name with rollup
+order by grouping(c.co_name);
+
 
