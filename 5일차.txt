@@ -404,6 +404,305 @@ update attend set at_mid=29, at_final=28 where at_num=26;
 select * from attend;
 
 ------------------------------------------------------------------
+1. at_score 별 학생 수 출력
+
+select at_score,count(*) 
+from attend 
+group by at_score
+order by at_score;
+
+2. 학점별(at_score)별  학생 수
+- co_year 2002 / co_term = 1대상
+
+select a.at_score,count(*) 
+from attend a
+join course c
+on a.co_num= c.co_num
+where c.co_year=2002 and c.co_term=1
+group by a.at_score
+order by a.at_score;
+
+-- 서브쿼리
+select a.at_score,count(*) 
+from attend a
+join 
+(
+	select co_num
+	from course
+	where co_year=2002 and co_term=1
+) c
+on a.co_num= c.co_num
+group by a.at_score
+order by a.at_score;
+
+
+3. 김영철 수강과목
+ - 수강과목(학기) => 대학수학(1)
+
+select concat(s.su_title,"(",c.co_term,")") as subj
+from subject s
+join course c
+on c.su_num = s.su_num
+join attend a
+on a.co_num = c.co_num
+join 
+(
+	select st_num from student
+	where st_name='김영철'
+) st
+on st.st_num=a.st_num;
+---
+select s.st_name,
+concat(su.su_title,"(",c.co_term,")") as title
+from student s
+join attend a
+on a.st_num = s.st_num
+join course c
+on c.co_num = a.co_num
+join subject su
+on su.su_num = c.su_num
+where s.st_name='김영철';
+---
+with student_subject as (
+	select st_name,su_title,co_term
+	from student s
+	join attend a
+	on a.st_num = s.st_num
+	join course c
+	on c.co_num = a.co_num
+	join subject su
+	on su.su_num = c.su_num
+)
+select st_name,
+concat(su_title,"(",co_term,")") as title
+from student_subject
+where st_name = "김영철";
+
+4. 학번, 이름, total, 순위
+
+select s.st_num, s.st_name, 
+(a.at_mid + a.at_final + a.at_attend + a.at_hw) as total,
+rank() over ( order by (a.at_mid + a.at_final + a.at_attend + a.at_hw) desc) as rnk
+from student s
+join attend a
+on s.st_num = a.st_num;
+
+5. 점수(total)가 높은 1~3등까지 출력
+
+select s.st_num,s.st_name, a.total, a.rnk
+from student s
+join
+( 
+	select st_num,
+	(at_mid + at_final + at_attend + at_hw) as total,
+	rank() over ( order by (at_mid + at_final + at_attend + at_hw) desc) as rnk
+	from attend
+) a
+on s.st_num=a.st_num
+where a.rnk <=3;
+--------
+with score_rank as (
+	select s.st_num , s.st_name, 
+	(a.at_mid + a.at_final + a.at_attend + a.at_hw) as total,
+	rank() over ( order by (a.at_mid + a.at_final + a.at_attend + a.at_hw) desc) as rnk
+	from student s
+	join attend a
+	on s.st_num = a.st_num
+)
+
+select st_num, st_name, total, rnk
+from score_rank
+where rnk <=3;
+
+
+6. 점수(total)가 높은 3명만 출력 (row_number)
+
+select s.st_num, s.st_name 
+from student s
+join
+(
+	select st_num, 
+	row_number() over (order by  (at_mid + at_final + at_attend + at_hw) desc) as rnk
+	from attend
+) a
+on s.st_num = a.st_num
+where a.rnk <=3; 
+
+---
+with score_rank as (
+	select s.st_num , s.st_name, 
+	(a.at_mid + a.at_final + a.at_attend + a.at_hw) as total,
+	row_number() over ( order by (a.at_mid + a.at_final + a.at_attend + a.at_hw) desc) as rnk
+	from student s
+	join attend a
+	on s.st_num = a.st_num
+)
+
+select st_num, st_name, total, rnk
+from score_rank
+where rnk <=3;
+
+-- 과목별 total 순위
+학번, 이름, 과목, total, rnk
+select s.st_num , s.st_name, su.su_title,
+(a.at_mid + a.at_final + a.at_attend + a.at_hw) as total,
+rank() over ( 
+partition by su.su_title
+order by (a.at_mid + a.at_final + a.at_attend + a.at_hw) desc) as rnk
+from student s
+join attend a
+on s.st_num = a.st_num
+join course c
+on c.co_num = a.co_num
+join subject su
+on su.su_num = c.su_num;
+
+-- 과목별 1등만 출력
+
+with student_score as (
+	select s.st_num , s.st_name, su.su_title,
+	(a.at_mid + a.at_final + a.at_attend + a.at_hw) as total,
+	rank() over ( 
+		partition by su.su_title
+		order by (a.at_mid + a.at_final + a.at_attend + a.at_hw) desc) as rnk
+	from student s
+	join attend a
+	on s.st_num = a.st_num
+	join course c
+	on c.co_num = a.co_num
+	join subject su
+	on su.su_num = c.su_num
+)
+select st_num,st_name,su_title,total,rnk from student_score
+where rnk=1;
+
+
+7. 재수강자명단
+ - 학번, 이름, 과목명
+
+select s.st_num, s.st_name, su.su_title 
+from student s
+join
+(
+	select st_num, co_num from attend
+	where at_repetition='y'
+) a
+on s.st_num = a.st_num
+join course c
+on c.co_num = a.co_num
+join subject su
+on c.su_num = su.su_num;
+
+
+8. pass자 명단
+- 학번, 이름, 과목명
+
+select s.st_num, s.st_name, su.su_title 
+from student s
+join
+(
+	select st_num, co_num from attend
+	where at_pass='p'
+) a
+on s.st_num = a.st_num
+join course c
+on c.co_num = a.co_num
+join subject su
+on c.su_num = su.su_num;
+
+9. 이순신 교수가 지도하는 학생명단
+- 학번, 이름, 교수명
+
+select s.st_num, s.st_name, p.pr_name
+from student s
+join guide g
+on s.st_num = g.st_num
+join 
+(
+	select pr_num,pr_name from professor
+	where pr_name='이순신'
+) p
+on g.pr_num = p.pr_num;
+
+-- VIEW ---------------------------------------------------
+with 가상테이블 - 1회성
+
+가상테이블 - 다회성 (테이블처럼 등록)
+view - 가상테이블
+자주 조회되는 테이블의 값으 별도로 저장하는 기능
+물리적으로 식제 존재하지는 않음
+조회할 때 보여주기만 함. (insert, update, delete X)
+view가 너무 무거우면 오히려 성능 저하가 될 수 있다.
+  -->  view가 무거워지는 경우
+    . join이 5~ 넘지 않게 사용하는게 좋음
+    . 집계 + 서브쿼리
+
+----------------------------------------------------
+create view view_name as (............)
+view 수정이 안도ㅁ. 삭제 후 재생성 => replace
+
+뷰 삭제 :  drop view view_name;
+
+show full tables;  => view 도 테이블로 표시
+-------------------------------
+stuent, attend, course, subject 연결하는 뷰 생성
+create or replace view vw_student_subject as (
+select
+s.st_num st_num, st_name, su_title, at_repetition
+, at_pass, at_score,  co_term
+from student s
+join attend a
+on a.st_num = s.st_num
+join course c 
+on c.co_num = a.co_num
+join subject su
+on su.su_num = c.su_num);
+
+-- 뷰에서 재수강자 명단 출력
+select st_num, st_name, su_title
+from vw_student_subject
+where at_repetition='y';
+
+-- 뷰에서 패스자 명단 출력
+select st_num, st_name, su_title
+from vw_student_subject
+where at_pass='p';
+
+-----------------------------------------------
+1. 1학기 수업을 들은 학생을 뷰로 생성
+vw_1term (학번,이름)
+동일한 학번이 있다면 1번만 출력
+student, attend, course
+
+create view vw_1term as (
+select s.st_num,s.st_name 
+from student s
+join attend a
+on s.st_num = a.st_num
+join
+(
+	select co_num from course
+	where co_term=1
+) c
+on c.co_num = a.co_num
+group by s.st_num
+);
+
+2. A 학점 뷰 생성
+vw_a_score (학번, 이름, 과목, 학점)
+
+create or replace view vw_a_score as (
+select st_num, st_name, su_title, at_score
+from vw_student_subject
+where at_score='A'
+);
+
+
+
+
+
+
+
 
 
 
