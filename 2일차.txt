@@ -259,7 +259,7 @@ alter table test1 add constraint '이름' 값
 alter table test1 add contraint 'test1_chk_1' check(age>=18);
 
 -- check 삭제
-alter table test1 drop check test1_chk_1;
+alter table test1 drop check 'test1_chk_1';
 
 -----------------------------------------
 test1 테이블에 score 칼럼 추가

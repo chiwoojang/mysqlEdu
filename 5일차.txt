@@ -1,0 +1,416 @@
+-- 윈도우 함수 > 8.0 이상부터 지원 ------
+group by와는 달리 원래의 행을 유지하면서 행 간의 계산이나 순위, 누적집계를 수행
+
+1. 순위 함수
+RANK() / DENSE_RANK() / row_number()
+
+2. 위치이동 함수
+LAG(칼럼, n, 기본값)  / LEAD(칼럼,n,기본값)
+LAG : 현재 행 기준 n 칸 이전(앞) 행의 값을 가져온다.
+LEAD : 현재 행 기준 n 칸 다음(뒤) 행의 값을 가져온다.
+
+3. 집계함수
+SUM() / AVG() / COUNT() / MAX() / MIN()
+
+기본 문법
+함수명 (인수) OVER ( 
+	[PARTITION BY 그룹칼럼]
+	[ORDER BY 정렬칼럼]
+	[프레임 절]
+ ) 
+
+----------------------------------------------
+rank() : 순위를 구하는 함수
+        => 값이 같다면 같은 순위를 가짐. 다음 순위는 건너 뜀
+
+rank() over( partition by 그룹칼럼 order by 정렬칼럼) as 칼럼명
+
+dense_rank() : 순위를 구하는 함수
+	=> 값이 같다면 같은 순위를 가짐. 다음 순위는 이어 감
+
+dense_rank() over( partition by 그룹칼럼 order by 정렬칼럼 desc) as 칼럼명
+
+row_number() over ( partition by 그룹칼럼 order by 정렬칼럼) as 칼럼명
+	--> 무조건 1,2,3,4....
+
+-----------------------------------------------
+attend 테이블의 at_final 기준으로 순위를 작성
+
+select 
+std_num, at_final, 
+rank() over ( order by at_final desc) as rnk
+from attend
+where at_term=1;
+
+학번, 이름, total(중+기+출+과), 순위 1학기만 대상
+
+select s.std_num,s.std_name,
+(a.at_mid+a.at_final+a.at_attend+a.at_hw) as total
+from student s
+join attend a
+on s.std_num = a.std_num
+where a.at_term=1;
+
+select num,name, total,
+rank() over (order by total desc) as rnk
+from (
+select s.std_num as num,s.std_name as name,
+(a.at_mid+a.at_final+a.at_attend+a.at_hw) as total
+from student s
+join attend a
+on s.std_num = a.std_num
+where a.at_term=1
+) at;
+
+select at.num,name, total,
+rank() over (order by total desc) as rnk
+from (
+select s.std_num as num,s.std_name as name,
+(a.at_mid+a.at_final+a.at_attend+a.at_hw) as total
+from student s
+join attend a
+on s.std_num = a.std_num
+where a.at_term=1
+) at;
+
+select
+a.std_num,
+s.std_name,
+(a.at_mid+a.at_final+a.at_attend+a.at_hw) as total,
+rank() over (order by (a.at_mid+a.at_final+a.at_attend+a.at_hw) desc) as rnk
+from attend a
+join student s
+on a.std_num = s.std_num
+where a.at_term=1;
+
+- total 기준 1~5등까지 장학금 대상
+- 장학금 대상자 명단 출력
+
+select
+a.std_num,
+s.std_name,
+(a.at_mid+a.at_final+a.at_attend+a.at_hw) as total,
+rank() over (order by (a.at_mid+a.at_final+a.at_attend+a.at_hw) desc) as rnk
+from attend a
+join student s
+on a.std_num = s.std_num
+where a.at_term=1  -- where 절에서 rnk 인지 못함
+limit 5;
+
+select num,name, total, rnk
+from (
+select s.std_num as num,s.std_name as name,
+(a.at_mid+a.at_final+a.at_attend+a.at_hw) as total,
+rank() over (order by (a.at_mid+a.at_final+a.at_attend+a.at_hw) desc) as rnk
+from student s
+join attend a
+on s.std_num = a.std_num
+where a.at_term=1
+) at
+where rnk <=5;
+
+select s.std_num,s.std_name,r.total,r.rnk
+from (
+	select std_num,
+	(a.at_mid+a.at_final+a.at_attend+a.at_hw) as total,
+	rank() over (order by (a.at_mid+a.at_final+a.at_attend+a.at_hw) desc) as rnk
+	from attend a
+	where a.at_term=1
+) r
+join student s
+on r.std_num = s.std_num
+where r.rnk <= 5;
+
+-------------------------------------------------------------
+
+- 전공별로 순위 (그룹내 순위)
+- std_major
+
+select 
+s.std_num,
+s.std_name,
+s.std_major,
+(a.at_mid+a.at_final+a.at_attend+a.at_hw) as total,
+rank() over ( partition by s.std_major
+order by (a.at_mid+a.at_final+a.at_attend+a.at_hw) desc) as rnk
+from attend a
+join student s
+on a.std_num = s.std_num
+where at_term=1;
+-----------------------------
+
+row_numbrer() over() as => 무조건 1,2,3...
+- 가장 최신 데이터 1건 가져오기
+select * 
+from (
+	select *,
+	row_number() orver(partition by no 
+		order by date desc) ar rn
+	from 테이블명
+) tmp
+where rn <= 10;
+
+---------------------------------
+mysql => full outer join 지원안함. (Oracle은 있음)
+left join + right join => full outer join
+==> left join union right join
+union (합치기 + 중복값 제거)
+union all(중복값 제거 안함)
+
+stduent attend => full outer join
+
+select * from student s
+left join attend a
+on s.std_num = a.std_num
+union
+select * from student s
+right join attend a
+on s.std_num = a.std_num;
+
+select * from student s
+left join attend a
+on s.std_num = a.std_num
+union all
+select * from student s
+right join attend a
+on s.std_num = a.std_num;
+
+----------------------------------------------------
+database ==> college
+
+- 학생(student)
+학번 (st_num) int pk
+이름 (st_name) varchar(20) not null
+이수학기 (st_term) int default 1
+이수학점 (st_point) int default 0
+
+create table student(
+st_num varchar(10) not null primary key,
+st_name varchar(20) not null,
+st_term int default 1,
+st_point int default 0
+);
+
+- 교수(professor)
+교수번호 pr_num int pk
+교수이름 pr_name varchar(20) nn
+교수나이 pr_age int nn
+교수실 pr_room varchar(45)
+교수재직상태 pr_state varchar(45) default ‘재직’
+교수직책 pr_position varchar(45) default ‘조교수’
+
+create table professor(
+pr_num int primary key,
+pr_name varchar(20) not null,
+pr_age int not null,
+pr_room varchar(45),
+pr_state varchar(45) default '재직',
+pr_position varchar(45) default '조교수'
+);
+
+
+- 과목(subject)
+-  과목번호 (su_num) int ai pk
+과목코드(su_code) varchar(20) not null 
+과목명 (su_title) varchar(45) not null
+과목점수 (su_point) int default 0
+과목시간 (su_time) int default0
+
+create table subject(
+su_num int auto_increment primary key,
+su_code varchar(2) not null,
+su_point int default 0,
+su_time int default 0
+);
+
+
+- 지도(guide)  관계테이블
+지도번호 gu_num int ai pk
+교수번호 pr_num int   fk
+학번 st_num int  fk
+학기 gu_year int
+
+create table guide(
+gu_num int auto_increment primary key,
+pr_num int,
+st_num int,
+gu_year int,
+foreign key(pr_num) references professor(pr_num),
+foreign key(st_num) references student(st_num)
+);
+
+- 강의 (course) 관계 테이블
+강의번호 co_num int ai pk
+교수번호 pr_num int fk
+과목번호 su_num int fk
+강의학기 co_term int default 1
+강이연도 co_year int
+강의시간표 co_timetable varchar(100)
+
+create table course(
+co_num int auto_increment primary key,
+pr_num int,
+su_num int,
+co_term int default 1,
+co_year int,
+co_timetable varchar(100),
+foreign key(pr_num) references professor(pr_num),
+foreign key(su_num) references subject(su_num)
+);
+
+- 수강 (attend) 관계 테이블
+수강번호 at_num int ai pk
+학번 st_num int  fk
+강의번호 co_num int fk
+중간 at_mid int default 0
+기말 at_final int default 0
+출석 at_attend int default 0
+과제 at_hw int default 0
+학점 at_score varchar(5)
+패스여부 at_pass varchar(1) p/f
+재수강 at_repetition varchar(1) y/n
+
+create table attend(
+at_num int auto_increment primary key,
+st_num int,
+co_num int,
+at_mid int default 0,
+at_final int default 0,
+at_attend int default 0,
+at_hw int default 0,
+at_score varchar(5),
+at_pass varchar(1),
+at_repetition varchar(1),
+foreign key(st_num) references student(st_num),
+foreign key(co_num) references course(co_num)
+);
+
+--------입력자료---------------------------
+insert into student(st_num, st_name, st_term) values
+(2020123001,'김영철',1),
+(2020123002,'나영희',1),
+(2020160001,'강철수',2),
+(2020160002,'박철수',2),
+(2020456001,'강군',2);
+
+insert into subject(su_code,su_title,su_point,su_time) values
+('msc001','대학수학',3,3),
+('com001','컴퓨터개론',2,2),
+('com002','운영체제',3,3),
+('abc001','디자인이론',2,2),
+('abc002','생활영어',2,3);
+
+insert into professor values
+(2005789001, '홍길동',60,'B동302호','재직','정교수'),
+(2006456001, '박영실',65,'B동301호','안식년','정교수'),
+(2010160001, '강길동',55,'A동202호','재직','조교수'),
+(2010160002, '김길순',50,'A동301호','재직','조교수'),
+(2011123001, '이순신',55,'A동203호','재직','정교수');
+
+insert into course(pr_num, su_num, co_term, co_year, co_timetable) values
+(2005789001,1,1,2002,'월2a/2b/3a/3b/4a/4b'),
+(2010160002,1,2,2002,'월2a/2b/3a/3b/4a/4b'),
+(2010160001,2,1,2002,'화1a/1b/2a/2b'),
+(2010160001,3,1,2002,'목2a/2b/3a/3b/4a/4b'),
+(2011123001,4,2,2002,'화1a/1b/2a/2b'),
+(2011123001,5,2,2002,'수1a/1b/2a/2b');
+
+insert into guide(pr_num, st_num, gu_year) values
+(2010160001,2020160001,2023),
+(2010160001,2020160002,2023),
+(2011123001,2020123001,2023),
+(2011123001,2020123002,2023),
+(2010160002,2020456001,2023);
+
+insert into attend(st_num, co_num) values
+(2020123001,1),
+(2020123001,2),
+(2020123001,3),
+(2020123001,4),
+(2020123001,5),
+(2020123001,6),
+(2020123002,1),
+(2020123002,2),
+(2020123002,3),
+(2020123002,4),
+(2020123002,5),
+(2020160001,1),
+(2020160001,2),
+(2020160001,3),
+(2020160001,4),
+(2020160001,5),
+(2020160001,6),
+(2020160002,1),
+(2020160002,2),
+(2020160002,3),
+(2020160002,4),
+(2020160002,5),
+(2020160002,6),
+(2020456001,1),
+(2020456001,2),
+(2020456001,3),
+(2020456001,4),
+(2020456001,5);
+
+-------------------------------
+select * from subject s
+left join course c
+on s.su_num = c.su_num
+where c.su_num is null;
+
+select * from student s
+left join guide g
+on s.st_num = g.st_num
+where g.st_num is null;
+
+select p.* from professor p
+left join guide g
+on p.pr_num = g.pr_num
+where g.pr_num is null;
+
+-----------------------------------
+attend table
+mid(40), final(40), attend(10), hw(10)
+
+update attend 
+set at_score =
+case
+when at_mid + at_final + at_attend + at_hw >= 90 then 'A'
+when at_mid + at_final + at_attend + at_hw >= 80 then 'B'
+when at_mid + at_final + at_attend + at_hw >= 70 then 'C'
+when at_mid + at_final + at_attend + at_hw >= 60 then 'D'
+else 'F'
+end;
+
+update attend 
+set at_pass=
+case
+when at_score in ('A','B') then 'p'
+else 'f'
+end;
+
+update attend
+set at_repetition =
+case
+when at_attend <=2 and at_score='F' then 'y'
+else 'n'
+end;
+
+update attend set at_pass =
+if(at_score='A' or at_score='B','p','f');
+
+
+update attend set at_mid=29, at_final=28 where at_num=26;
+select * from attend;
+
+------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
