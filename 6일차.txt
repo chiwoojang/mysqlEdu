@@ -1,0 +1,355 @@
+------------------------------
+-- index --------------------
+------------------------------
+
+index - 조회 속도를 높이기 위해 설정
+키를 만들어 주는 설정
+- 조회 속도는 높이지만, update, insert, delete 속도는 저하됨.
+
+- 테이블의 조회가 많고 (수정, 삭제, 추가 가능성이 적고...)
+  join이 많고, where 조건이 많음.
+  => index 고려하면 좋음.
+join + where => index 성능이 높아짐.
+
+ - index 생성 시 DB 크기의 약 10% 정도의 추가 공간이 필요함
+ - index  생성 시 시간이 걸림
+ 
+ - update, insert, delete 테이터로 변경이 잦은 경우 paging이 빈번해져서
+  겅능이 약화 됨
+
+- index 생성 구문
+ 1. 테이블 생성 시 같이 생성
+ create table table_name(
+...
+..
+..
+primary key(column),
+key index_name(column),  -- 요런 식으로
+key index_name(column)
+);
+
+ 2. alter table 로 생성
+ alter table table_name add index index_name(column);
+
+ 3. index만 별도로 생성
+ create index index_name on table_name(column);
+
+- index 보기
+show index from table_name;
+
+- index 삭제
+ alter table table_name drop index index_name;
+--
+ drop index index_name on table_name;
+
+-----------------------------------
+if exists / if not exists
+drop 요소 (table, database, view, index) --> if exists name, name2...;
+
+- idx 생성 실습
+attend table at_score index add
+create index idx_name1 on attend(at_score);
+- idx 삭제 실습
+alter table attend drop index idx_name1;
+
+---------------------------------------
+-- trigger (트리거) : 연쇄작용
+----------------------------------------
+- 트리거 : 이벤트가 발생되었을 때 (insert, update, delete) 자동으로 실행되는 구문
+- 한번 생성되면 수정X, 
+- 삭제하고 재생성 해야 함
+- 뷰는 create or replace를 제공 / 트리거는 없음
+
+shop DB
+ - product : 제품 테이블
+ - buy : 판매 테이블
+
+--> buy 테이블에 insert가 되면 product 테이블에 amoun, sale_amount가 변경되는 
+trigger를 만들고 싶다.
+
+product 테이블의
+재고수량(amount)  => 100
+판매수량(sale_amount) => 0
+
+-- 사전 조정작업
+update product set
+amount = 100,
+sale_amount = 0;
+
+update product p set
+sale_amount = b.total
+(select product_name,sum(amount) as total from buy
+group by product_name) b
+where p.product_name = b.product_name;
+
+-------- product_tmp를 만들어 신규필드에 buy amount 합산값 넣고, 필드교체
+--. 이후 product 구버전 변경하고 -> product_tmp 를 product로 변경
+
+create table if not exists product_tmp like product;
+
+insert into product_tmp(type_a,type_b,name,price,amount,sale_amount,register_date)
+select type_a,type_b,name,price,amount,total,register_date from product p
+join 
+(select product_name,sum(amount) as total from buy
+group by product_name) b
+on p.name = b.product_name;
+
+===> 개선된 코드
+update product p join
+(select product_name,sum(amount) as total from buy
+group by product_name) b on p.name=b.product_name
+set p.sale_amount = b.total;
+
+== 강사 버전
+
+- set 에서 값을 추출하여 처리
+update product 
+set sale_amount = (
+	select sum(amount) from buy
+	where product_name = name
+	group by product_name
+);
+-- where product_name = name; (buy 테이블의 칼럼을 사용 못함)
+
+
+- join 하여 처리
+update product p
+left join (                                     -- inner join 시 buy 목록에 없는 product 제외 됨을 방지 -> left join
+	select product_name,sum(amount) as s from buy
+	group by product_name
+) b
+on b.product_name = p.name
+set sale_amount = coalesce(b.s,0);  -- null 방지
+
+-- update 되지 않는 대상의 값은 null 
+. ifnull (값,0) / coalesce(값,0)
+
+------------------------
+트리거 생성 방법
+트리거 이름 생성 => 이벤트명_대상테이블명
+
+triger명 ( insert_buy ) (*********)
+delimiter // or $ : 종료 기호를 변경해주는 키워드
+항상 마지막에 돌려놔야 함.
+delimiter ;
+
+; => 전체 구문의 끝 ( SQL 정해진 규칙 )
+
+트리거 ( 1...; 2...; 3....; ) //
+
+-- drop trigger if exists 트리거명;
+
+delimiter //
+
+create trigger 트리거명 ( after | before ) 이벤트명
+on table_name 
+for each row
+begin
+
+처리구문......;
+변수 선언 가능
+
+end //
+
+delimiter ;
+
+----------------------------
+trigger / stored procedure / function
+함수 / 메서드와 비슷한 개념
+
+내부 변수 선언이 가능 (지역변수)
+
+declare : 변수 선언   (일반적으로 _, $ 접두어 사용 -> 테이블 속성과 구별하기 위해)
+set : 변수에 값을 할당
+
+declare 변수명 자료형 디폴트 값
+예 ) declare _count int default 0;
+
+set _count = amount + 5;
+
+new / old
+new : insert 가 되면서 새롭게 들어오는 값
+old : delete 가 되면서 기존에 있던 값을 반영
+
+insert => new 데이터가 생성 (새롭게 들어오는 값)
+delete => old 기존에 가지고 있던 값
+
+update => 기존(old) => 새값(new)
+
+==trigger 실습 ================
+
+drop trigger if exists insert_buy;
+delimiter //
+create trigger insert_buy after insert on buy
+for each row
+begin
+
+-- 변수사용 예시
+declare _count int default 0;
+set _count = new.amount;
+
+update product
+set 
+amount = amount - _count,
+sale_amount = sale_amount + _count
+where name = new.product_name;
+
+end //
+delimiter ;
+------------------------------------------- (*********)
+You do not have the SUPER privilege and binary logging is enabled (you *might* want to use the less safe log_bin_trust_function_creators variable)
+
+SET GLOBAL log_bin_trust_function_creators = 'on';   -- root로 접근해서 on해야 함 (처음 한 번)
+
+------------------
+
+insert into buy (customer,product_name,price,amount)
+select '짱아',name,price,5 from product where num=1;
+
+ERROR 1442 (HY000): Can't update table 'product' in stored function/trigger because it is already used by statement which invoked this stored function/trigger.
+
+==>
+insert into buy (customer,product_name,price,amount)
+values('짱아','니트 티셔츠',30000,10);
+
+insert into buy (customer,product_name,price,amount)
+values('짱구','폴라 티셔츠',15000,5);
+
+-----------------------------------
+buy 테이블에 삭제가 일어나면
+product 테이블의 amount, sale_amount 조정 트리거 작성
+
+old => delete 되면서 빠지는 값
+
+drop trigger if exists delete_buy;
+delimiter //
+create trigger delete_buy after delete on buy
+for each row
+begin
+
+declare _count int default 0;
+set _count = old.amount;
+
+update product
+set
+amount = amount + _count,
+sale_amount = sale_amount - _count
+where name = old.product_name;
+
+end //
+delimiter ;
+
+------------------
+update
+
+buy 테이블에 update 트리거 생성
+
+drop trigger if exists update_buy;
+delimiter //
+create trigger update_buy after update on buy
+for each row
+begin
+
+declare _count_new int default 0;
+declare _count_old int default 0;
+declare _diff int default 0;
+set _count_new = new.amount;
+set _count_old = old.amount;
+set _diff = _count_old - _count_new;
+
+update product
+set
+amount = amount + _diff,
+sale_amount = sale_amount - _diff
+where name = new.product_name;
+
+end //
+delimiter ;
+
+----------------------------------
+
+use school;
+
+- course 테이블은 과목을 저장하고 있는 테이블
+- attend 수강정보를 저장하고 있는 테이블
+- 해당 과목의 수강 인원을 집계
+
+co_degree 칼럼을 course에 추가 int default 0
+
+alter table course add co_degree int default 0;
+
+co_degree 칼럼에 수강인원수를 업데이트
+
+update course c
+set co_degree =ifnull(
+(
+	select count(*) from attend 
+	where co_code = c.co_code
+	group by co_code
+),0);
+
+update course c
+left join
+(
+	select co_code,count(*) as total from attend
+	group by co_code
+) a
+on a.co_code=c.co_code
+set
+c.co_degree = coalesce(total,0);
+
+
+attend에 수강신청을 하면 해당 과목의 co_degree가 1 증가하는 트리거 생성
+
+drop trigger if exists insert_attend;
+delimiter //
+create trigger insert_attend after insert on attend
+for each row
+begin
+
+update course
+set co_degree = co_degree + 1;
+
+end //
+delimiter ;
+
+
+drop trigger if exists delete_attend;
+delimiter //
+create trigger delete_attend after delete on attend
+for each row
+begin
+
+update course
+set co_degree = co_degree - 1;
+
+end //
+delimiter ;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

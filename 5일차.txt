@@ -674,8 +674,8 @@ vw_1term (학번,이름)
 동일한 학번이 있다면 1번만 출력
 student, attend, course
 
-create view vw_1term as (
-select s.st_num,s.st_name 
+create or replace view vw_1term as (
+select distinct s.st_num,s.st_name 
 from student s
 join attend a
 on s.st_num = a.st_num
@@ -685,7 +685,6 @@ join
 	where co_term=1
 ) c
 on c.co_num = a.co_num
-group by s.st_num
 );
 
 2. A 학점 뷰 생성
@@ -697,7 +696,21 @@ from vw_student_subject
 where at_score='A'
 );
 
-
+create or replace view vw_a_score as (
+select s.st_num, s.st_name, su.su_title, a.at_score, a.total
+from student s
+join (
+	select st_num, co_num, at_score,
+	(at_mid + at_final + at_attend + at_hw) as total
+	from attend
+	where at_score='A'
+) a
+on a.st_num = s.st_num
+join course c
+on a.co_num = c.co_num
+join subject su
+on c.su_num = su.su_num
+);
 
 
 
