@@ -274,11 +274,11 @@ use school;
 - attend 수강정보를 저장하고 있는 테이블
 - 해당 과목의 수강 인원을 집계
 
-co_degree 칼럼을 course에 추가 int default 0
+-- co_degree 칼럼을 course에 추가 int default 0
 
 alter table course add co_degree int default 0;
 
-co_degree 칼럼에 수강인원수를 업데이트
+-- co_degree 칼럼에 수강인원수를 업데이트
 
 update course c
 set co_degree =ifnull(
@@ -299,7 +299,7 @@ set
 c.co_degree = coalesce(total,0);
 
 
-attend에 수강신청을 하면 해당 과목의 co_degree가 1 증가하는 트리거 생성
+-- attend에 수강신청을 하면 해당 과목의 co_degree가 1 증가하는 트리거 생성
 
 drop trigger if exists insert_attend;
 delimiter //
@@ -308,7 +308,8 @@ for each row
 begin
 
 update course
-set co_degree = co_degree + 1;
+set co_degree = co_degree + 1
+where co_code = new.co_code;
 
 end //
 delimiter ;
@@ -321,24 +322,404 @@ for each row
 begin
 
 update course
-set co_degree = co_degree - 1;
+set co_degree = co_degree - 1
+where co_code = old.co_code;
 
 end //
 delimiter ;
 
+insert into attend(std_num, co_code)
+values ('2020160001','2020ipc001');
+
+-------------
+attend 값이 수정되면 집계가 수정되는 트리거 생성
+old.code -> -1 new.code -> +1
+
+drop trigger if exists update_attend;
+delimiter //
+create trigger update_attend after update on attend
+for each row
+begin
+
+update course
+set co_degree = (
+case
+when co_code = old.co_code then co_degree -1
+when co_code = new.co_code then co_degree + 1
+end
+);
+
+end //
+delimiter ;
+
+update attend
+set co_code = ''
+where at_num =22;
+
+------------------
+-- 프로시져 (procddure) : 함수 -------------------
+-----------------------------------
+- 일련의 쿼리를 마치 하나의 함수처럼 실행하기 위한 쿼리의 집합
+
+매개변수와 리턴
+in, out, inout
+in : 매개변수
+out : 리턴 값
+inout : 하나의 변수로 매개변수와 리턴을 같이 사용
+
+drop procedure if exists 프로시저명;
+delimiter //
+create procedure 프로시저명(매개변수)
+begin
+
+싱행구문;
+
+end
+delimiter ;
+
+프로시저 => 호출 실행
+
+call 프로시저명(매개변수);
+
+------------------------------------------
+shop db => use shop
+
+- 제품명을 입력하면 그제품을 구매한 손님 리스트 반환
+- 프로시저명 : select_buy
+- 매개변수 : 제품명 (in 변수명 속성)
+
+drop procedure if exist select_buy;
+delimiter //
+create procedure select_buy(
+	IN in_product_name varchar(50)
+)
+begin
+	select distinct customer from buy
+	where product_name = in_product_name;
+end //
+delimiter ;
+
+----------------------
+- 구매금액이 20만원 이상인 손님 이름과 구매한 제품명, 가격을 출력하는 프로시저 생성
+- 프로시저명 : select_20
+- 매개변수 : 없음
+
+drop procedure if exists select_20;
+delimiter //
+create procedure select_20()
+begin
+	select customer, product_name, price,total
+	from buy
+	where total >= 200000
+	order by total desc;
+end //
+delimiter ;
+
+customer / product_name 묶어서 볼 경우
+
+	select customer, product_name, price, sum(total) s
+	from buy
+	group by customer, product_name
+	having s >= 200000
+	order by s desc;
+
+----------------------------
+return
+- 특정 제품을 구매한 인원 수를 리턴하는 프로시저
+매개변수 IN 제품명
+리턴  OUT 인원수
+ - 리턴 변수에 (out 변수) 값을 넣을 때 into 사용
+프로시저명 : count_buy
+
+select count(*) into 변수 from buy 
+where product_name ='폴라 티셔츠';
+
+drop procedure if exists count_buy;
+delimiter //
+create procedure count_buy(
+	IN in_product_name varchar(50),
+	OUT out_count int
+)
+begin
+	select count(*) into out_count from buy 
+	where product_name =in_product_name;
+end //
+delimiter ;
+
+call 하려면 받을 변수를 미리 준비
+set @cnt := 0;
+call count_buy('폴라 티셔츠',@cnt);
+select @cnt as 인원수;
+
+- 특정 제품의 판매수량 합계(amount) 리턴하는 프로시저 작성
+프로시저명 : sum_amount
+매개변수 : in 제품명, out 합계
+
+select sum(total) from buy
+where product_name = '폴라 티셔츠';
+
+drop procedure if exists sum_amount;
+delimiter //
+create procedure sum_amount(
+	IN in_product_name varchar(50),
+	OUT out_sum int
+)
+begin
+	select sum(amount) into out_sum from buy
+	where product_name = in_product_name;	
+end //
+delimiter ;
+
+set @sum_amount = 0;
+call sum_amount('순면라운드 반팔티',@sum_amount);
+select @sum_amount as "합계";
+
+----------------------------------------
+-- function (함수)
+-------------------------
+반환값 : 단일값
+호출 : select 함수명()
+update, insert 불가능
+용도 : 계산
+
+프로시저 - 함수로 주로 많이 사용
+반환값 : 여러 칼럼, 레코드, 값
+호출 : call 프로시저명()
+update, insert  사용 가능
+용도 : 작업 자동화, 일괄처리가능 대용향 처리
+
+-------------------------
+function 
+
+drop function if exists 함수명;
+delimiter //
+create function 함수명(매개변수)
+returns 반환할 데이터타입
+begin
+
+ 수행할 쿼리;
+end //
+delimiter ;
+
+select 함수명();
+-----------------------------
+
+college db
+- 학번을 입력하면 점수의 평균을 리턴하는 함수
+avg(at_mid + at_final + at_attend + at_hw)
+함수명 : get_student_avg
+
+
+drop function if exists get_student_avg;
+delimiter //
+create function get_student_avg(
+p_st_num int
+)
+returns decimal(5,2)  -- 000.00
+begin
+
+declare avg_total decimal(5,2);  -- 리턴타입
+
+select avg(at_mid + at_final + at_attend + at_hw) into
+avg_total
+from attend
+where st_num = p_st_num;
+
+return ifnull(avg_total,0);  -- 실제리턴은 여기서
+
+end //
+delimiter ;
+
+select st_num,st_name,get_student_avg(st_num) as a from student;
+
+---------------------------------------
+학생 이름으로 수강한 과목의 개수를 반환하는 함수
+함수명 : get_course_count
+
+drop function if exists get_course_count;  -- ; 사용하는 것 자꾸 까먹음. 잊지 말기
+delimiter //
+create function get_course_count
+( p_st_name varchar(20) )
+returns int
+begin
+	declare cc int;
+	
+	select count(*) into cc
+	from attend a
+	join
+	(
+		select st_num from student
+		where st_name = p_st_name
+	) s
+	on s.st_num = a.st_num;
+	
+	return ifnull(cc,0);	
+end //
+delimiter ;
+
+select st_num,st_name,get_course_count(st_name) as cnt,get_student_avg(st_num) as avg  from student;
+
+--------------------------------
+프로시저를 이용하여 st_point 채우기
+- st_point 획득 조건
+- at_repetition = 'n'
+- co_num 같은 과목을 찾아 su_point의 합산
+- st_point 업데이트
+
+select sum(su_point) from student s
+join 
+(
+	select st_num,co_num from attend
+	where st_num='2020123001'
+) a
+on s.st_num = a.st_num
+join course c
+on a.co_num = c.co_num
+join subject su
+on su.su_num = c.su_num;
+
+
+-- 1. 학번을 주고 해당 학번의 st_point 업데이트
+
+drop function if exists get_supoint;
+delimiter //
+create function get_supoint(
+	in_st_num int
+)
+returns int 
+begin
+
+declare sump int;
+
+		select sum(su_point) into sump from student s
+		join 
+		(
+			select st_num,co_num from attend
+			where st_num=in_st_num
+		) a
+		on s.st_num = a.st_num
+		join course c
+		on a.co_num = c.co_num
+		join subject su
+		on su.su_num = c.su_num;
+		
+		return ifnull(sump,0);
+
+end //
+delimiter ;
+
+select get_supoint(2020123001);
+
+		select sum(su_point) from student s
+		join 
+		(
+			select st_num,co_num from attend
+			where st_num=2020123001
+		) a
+		on s.st_num = a.st_num
+		join course c
+		on a.co_num = c.co_num
+		join subject su
+		on su.su_num = c.su_num;
 
 
 
+drop procedure if exists st_point;
+delimiter //
+create procedure st_point(
+	IN in_st_num int
+)
+begin
+	update student
+	set st_point = get_supoint(in_st_num)
+	where st_num = in_st_num;
+end //
+delimiter ;
 
+-- 2. st_point_all
 
+drop procedure if exists st_point_all;
+delimiter //
+create procedure st_point_all()
 
+delimiter ;
 
+-- 강사 버전 --
 
+select sum(su.su_point) from student s
+join attend a on s.st_num = a.st_num
+join course c on a.co_num = c.co_num
+join subject su on c.su_num = su.su_num
+where a.at_repetition = 'n'
+group by s.st_num;
 
+set @sum_point := (
+select sum(su.su_point) from student s
+join attend a on s.st_num = a.st_num
+join course c on a.co_num = c.co_num
+join subject su on c.su_num = su.su_num
+where a.at_repetition = 'n' and s.st_num='2020123001'
+group by s.st_num
+);
 
+update student set
+st_point = @sum_point
+where st_num ='2020123001' ;
 
+---------
 
+drop procedure if exists update_stpoint;
+delimiter //
 
+create procedure update_stpoint(
+in in_st_num int
+)
+begin
+
+declare _sum int default 0;
+
+select sum(su.su_point) into _sum from student s
+join attend a on s.st_num = a.st_num
+join course c on a.co_num = c.co_num
+join subject su on c.su_num = su.su_num
+where a.at_repetition = 'n' and s.st_num=in_st_num
+group by s.st_num;
+
+update student set
+st_point = _sum
+where st_num =in_st_num ;
+
+select * from student;
+
+end //
+delimiter ;
+
+---------------
+update student s set st_point = (
+select sum(su.su_point)  from attend a
+join course c on a.co_num = c.co_num
+join subject su on c.su_num = su.su_num
+where a.at_repetition = 'n' and a.st_num = s.st_num
+);
+
+update student set st_point=0;
+
+drop procedure if exists update_stpointall;
+delimiter //
+create procedure update_stpointall()
+begin
+
+update student s set st_point = (
+select sum(su.su_point)  from attend a
+join course c on a.co_num = c.co_num
+join subject su on c.su_num = su.su_num
+where a.at_repetition = 'n' and a.st_num = s.st_num
+);
+
+select * from student;
+
+end //
+delimiter ;
 
 
 
